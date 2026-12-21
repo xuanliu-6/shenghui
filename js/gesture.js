@@ -78,8 +78,8 @@ export class Gesture {
     this.emitted = null;
     this.lastEmitAt = {};
 
-    // 鼓掌检测：双手距离快速收紧 → 一次拍击；1 秒内两次拍击算一次鼓掌
-    this.clap = { far: false, farAt: 0, hits: [], firedAt: 0 };
+    // 单手鼓掌检测：快速连续两次「张开→握拳」（捏合）→ 触发
+    this.clap = { openAt: 0, hits: [], firedAt: 0 };
     this.frameErrorShown = false;
   }
 
@@ -199,7 +199,7 @@ export class Gesture {
     this.active = false;
     this.candidate = null;
     this.emitted = null;
-    this.clap = { far: false, farAt: 0, hits: [], firedAt: 0 };
+    this.clap = { openAt: 0, hits: [], firedAt: 0 };
     if (this.dom) {
       this.dom.root.hidden = true;
       this._clearCanvas();
@@ -308,8 +308,11 @@ export class Gesture {
     this._draw(lmList);
 
     let raw = null;
-    if (lmList.length >= 2 && this._scanClap(lmList, aspect, now)) {
-      raw = 'clap';
+    for (const lm of lmList) {
+      if (this._scanClap(this._measure(lm, aspect), now)) {
+        raw = 'clap';
+        break;
+      }
     }
     if (!raw) {
       for (const lm of lmList) {
@@ -388,26 +391,30 @@ export class Gesture {
     return null;
   }
 
-  /** 鼓掌：双手手腕距离在短时间内骤减，1 秒内命中 2 次算一次鼓掌。 */
-  _scanClap(lmList, aspect, now) {
-    const a = this._measure(lmList[0], aspect);
-    const b = this._measure(lmList[1], aspect);
-    const scale = Math.max(1e-4, (a.scale + b.scale) / 2);
-    const gap = dist(a.wrist, b.wrist) / scale;
+  /** 单手鼓掌：快速连续两次「张开→握拳」（捏合动作）。 */
+  _scanClap(m, now) {
+    if (!m) return false;
+    const { index, middle, ring, pinky } = m.fingers;
+    const fourExtended = index.extended && middle.extended && ring.extended && pinky.extended;
+    const fourFolded = index.folded && middle.folded && ring.folded && pinky.folded;
+    const open = fourExtended && m.thumb.extended;
+    const fist = fourFolded && !m.thumb.extended;
     const c = this.clap;
 
-    if (gap > 2.0) {
-      c.far = true;
-      c.farAt = now;
+    // 记录"张开"瞬间
+    if (open) {
+      c.openAt = now;
       return false;
     }
-    if (gap < 1.5 && c.far && now - c.farAt < 800) {
-      c.far = false;
+    // 从张开快速握拳 → 算一次捏合（时限 400ms，避免慢慢握拳也算）
+    if (fist && c.openAt > 0 && now - c.openAt < 400) {
+      c.openAt = 0;
       c.hits.push(now);
       while (c.hits.length && now - c.hits[0] > 1000) c.hits.shift();
       if (c.hits.length >= 2 && now - c.firedAt > 1500) {
         c.firedAt = now;
         c.hits = [];
+        c.openAt = 0;
         this.emitted = 'clap';
         this.lastEmitAt.clap = now;
         this._flashBadge();
