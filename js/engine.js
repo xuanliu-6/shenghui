@@ -465,6 +465,13 @@ export class ParticleEngine {
     this.bands = bands;
   }
 
+  /** 运行时改实际绘制的粒子数（着色器按 gl_VertexID 生成，改数量不需要重建缓冲）。 */
+  setCount(count) {
+    const n = Math.max(3, Math.round(count / 3) * 3);  // 三层均分
+    this.count = n;
+    this.perLayer = n / 3;
+  }
+
   kickPulse() {
     this.pulse = 1;
   }

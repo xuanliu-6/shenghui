@@ -140,7 +140,7 @@ export class Gesture {
 
     const hands = new window.Hands({ locateFile: (file) => HANDS_ASSET_BASE + file });
     hands.setOptions({
-      maxNumHands: 2,
+      maxNumHands: 1,
       modelComplexity: 0,
       minDetectionConfidence: 0.6,
       minTrackingConfidence: 0.5,

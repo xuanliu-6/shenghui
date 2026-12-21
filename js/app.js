@@ -40,6 +40,36 @@ stage.on('morphDone', () => hud.setMorphLabel('已就位'));
 hud.setProfile(memory.profile, memory.items.length);
 hud.setState('idle');
 
+/* ---------------- 画质档位：高画质 3 万 / 流畅 1.8 万 ---------------- */
+// 界面上的「3 万粒子」始终是上限与宣传值，切到流畅只改实际绘制数量。
+const QUALITY_PRESETS = { high: 30000, smooth: 18000 };
+let qualityMode = 'high';
+let qualityAuto = true;      // 自动降档后仍允许帧率恢复时自动升回
+let autoDownAt = 0;
+
+function syncQualityBtn() {
+  $('#qualityBtn').textContent = qualityMode === 'high' ? '画质：高画质' : '画质：流畅';
+}
+
+function applyQuality(mode, auto) {
+  if (!(mode in QUALITY_PRESETS) || mode === qualityMode) return;
+  qualityMode = mode;
+  engine.setCount(QUALITY_PRESETS[mode]);
+  syncQualityBtn();
+  if (mode === 'smooth') {
+    hud.toast(auto ? '帧率偏低 · 已自动切到流畅模式' : '已切到流畅模式 · 1.8 万粒子');
+  } else {
+    hud.toast(auto ? '帧率已恢复 · 回到高画质 3 万粒子' : '已切回高画质 · 3 万粒子');
+  }
+}
+
+syncQualityBtn();
+
+$('#qualityBtn').addEventListener('click', () => {
+  qualityAuto = false;
+  applyQuality(qualityMode === 'high' ? 'smooth' : 'high', false);
+});
+
 /* ---------------- 语音 ---------------- */
 let runId = 0;
 let activeController = null;
@@ -422,6 +452,8 @@ let fpsAcc = 0;
 let fpsFrames = 0;
 let fpsShownAt = 0;
 let qualityAt = performance.now();
+let lowSince = 0;       // 连续低帧率起点
+let stableSince = 0;    // 连续高帧率起点（升档要连续 5 秒）
 
 function frame(now) {
   const dt = Math.min(0.06, Math.max(0.001, (now - last) / 1000));
@@ -448,15 +480,31 @@ function frame(now) {
     fpsFrames = 0;
     fpsShownAt = now;
 
-    // 自适应分辨率：保 60fps 优先
-    if (fps < 50 && engine.pixelScale > 0.62 && now - qualityAt > 1800) {
-      engine.pixelScale = Math.max(0.6, engine.pixelScale - 0.16);
+    // 自适应分辨率 + 粒子数：低帧率降档；升档必须连续 5 秒高帧率
+    if (fps < 45) { if (!lowSince) lowSince = now; } else { lowSince = 0; }
+    if (fps > 58) { if (!stableSince) stableSince = now; } else { stableSince = 0; }
+    const stable5s = stableSince > 0 && now - stableSince > 5000;
+
+    if (fps < 50 && engine.pixelScale > 0.5 && now - qualityAt > 1800) {
+      engine.pixelScale = Math.max(0.5, engine.pixelScale - 0.16);
       engine.resize();
       qualityAt = now;
-    } else if (fps > 58 && engine.pixelScale < 1 && now - qualityAt > 4000) {
+      stableSince = 0;
+    } else if (stable5s && engine.pixelScale < 1 && now - qualityAt > 1800) {
       engine.pixelScale = Math.min(1, engine.pixelScale + 0.08);
       engine.resize();
       qualityAt = now;
+      stableSince = 0;
+    }
+
+    // 连续 2 秒低于 45fps 就把实际绘制的粒子降到 1.8 万；降档 20 秒后且连续 5 秒高帧率才升回
+    if (qualityAuto && qualityMode === 'high' && lowSince > 0 && now - lowSince > 2000) {
+      autoDownAt = now;
+      applyQuality('smooth', true);
+      lowSince = 0;
+    } else if (qualityAuto && qualityMode === 'smooth' && stable5s && now - autoDownAt > 20000) {
+      applyQuality('high', true);
+      stableSince = 0;
     }
   }
 
