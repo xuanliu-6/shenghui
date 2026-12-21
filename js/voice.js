@@ -24,6 +24,20 @@ export const VOICE_PROFILES = {
     gender: 'female',
     desc: '清亮、干脆、助手腔',
   },
+  sweet: {
+    label: '温柔女声',
+    pitch: 1.28,
+    rate: 0.94,
+    gender: 'female',
+    desc: '柔和、偏慢、安抚感',
+  },
+  youth: {
+    label: '少年感男声',
+    pitch: 1.10,
+    rate: 1.12,
+    gender: 'male',
+    desc: '清亮、年轻、有活力',
+  },
 };
 
 const MALE_HINTS = /kangkang|yunxi|yunjian|yunyang|male|男|云希|云健|云扬/i;
@@ -151,13 +165,13 @@ export class Voice {
     const hasCJK = /[\u4e00-\u9fa5]/.test(text);
     const zh = this.voices.filter((v) => /zh|chinese|中文/i.test(`${v.lang} ${v.name}`));
     let pool = zh.length ? zh : this.voices;
+    const profile = VOICE_PROFILES[this.profileId];
 
     if (!hasCJK) {
       const gb = this.voices.filter((v) => /en-GB/i.test(v.lang));
-      if (gb.length && this.profileId !== 'friday') pool = gb;
+      if (gb.length && profile.gender !== 'female') pool = gb;
     }
 
-    const profile = VOICE_PROFILES[this.profileId];
     const scored = pool.map((v) => {
       const blob = `${v.name} ${v.lang}`;
       let score = 0;

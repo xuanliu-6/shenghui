@@ -303,6 +303,8 @@ $('#voiceTest').addEventListener('click', () => {
     elite: '我是盛惠，精英男声已经上线，随时听候指令。',
     cinema: '夜色很好，故事可以开始了。',
     friday: '收到，我马上把这件事处理掉。',
+    sweet: '我是盛惠，温柔女声已经就绪，今天辛苦你了。',
+    youth: '我是盛惠，少年感声线已上线，随时出发。',
   };
   voice.cancel();
   stage.setState('speaking');
