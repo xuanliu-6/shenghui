@@ -11,6 +11,29 @@ export const DEVICES = [
 
 const DEVICE_MODE = { lamp: 0, ac: 1, curtain: 2, speaker: 3 };
 
+/* ---------------- 台灯灯光 ---------------- */
+const LIGHT_KEY = 'axuan.light.v1';
+
+export const LIGHT_PRESETS = {
+  study: { tempK: 5000, brightness: 0.88, color: '#fff6e8', label: '学习 5000K 冷白' },
+  sleep: { tempK: 2700, brightness: 0.52, color: '#ffd9a8', label: '睡前 2700K 暖黄' },
+  cinema: { tempK: 3000, brightness: 0.22, color: '#ffc78f', label: '影院 低亮' },
+};
+
+const hexToRgb = (hex) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+
+const tempToRgb = (kelvin) => {
+  const t = Math.max(0, Math.min(1, (kelvin - 2700) / 3800));
+  const warm = [1.0, 0.72, 0.42];
+  const cool = [0.84, 0.92, 1.0];
+  return warm.map((v, i) => v + (cool[i] - v) * t);
+};
+
 const WEATHER_TEXT = {
   0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴',
   45: '有雾', 48: '雾凇',
@@ -51,8 +74,37 @@ export class Hud {
     this.flashTimer = null;
     this.systemTimer = null;
     this.fps = 0;
+    this.lightPreset = '';
+    this.light = this.loadLight();
+    this.onLightChange = null;
+    this.onReminderRemove = null;
+    this.onLightsOutChange = null;
+    this.dragRing = false;
     this.buildBands();
     this.bind();
+    this.renderLight();
+  }
+
+  loadLight() {
+    const base = { on: true, brightness: 0.8, tempK: 5000, color: '#ffffff' };
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIGHT_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        return {
+          on: saved.on !== false,
+          brightness: Math.max(0.04, Math.min(1, Number(saved.brightness) || base.brightness)),
+          tempK: Math.max(2700, Math.min(6500, Math.round(Number(saved.tempK) || base.tempK))),
+          color: /^#[0-9a-f]{6}$/i.test(saved.color || '') ? saved.color : base.color,
+        };
+      }
+    } catch (err) { /* 损坏就回到默认 */ }
+    return base;
+  }
+
+  saveLight() {
+    try {
+      localStorage.setItem(LIGHT_KEY, JSON.stringify(this.light));
+    } catch (err) { /* 存储满时先不写 */ }
   }
 
   buildBands() {
@@ -83,6 +135,179 @@ export class Hud {
     });
     const systemClose = $('#systemClose');
     if (systemClose) systemClose.addEventListener('click', () => this.hideSystem());
+
+    const brightness = $('#lightBrightness');
+    if (brightness) {
+      brightness.addEventListener('input', () => this.setLight({ brightness: Number(brightness.value) / 100 }));
+    }
+    const temp = $('#lightTemp');
+    if (temp) {
+      temp.addEventListener('input', () => this.setLight({ tempK: Number(temp.value) }));
+    }
+    const color = $('#lightColor');
+    if (color) {
+      color.addEventListener('input', () => this.setLight({ color: color.value }));
+    }
+    document.querySelectorAll('#lightPresets button').forEach((btn) => {
+      btn.addEventListener('click', () => this.applyLightPreset(btn.dataset.preset));
+    });
+    this.bindRing();
+  }
+
+  /* ---------------- 台灯灯光控制 ---------------- */
+  lightRGB() {
+    const base = tempToRgb(this.light.tempK);
+    const custom = hexToRgb(this.light.color);
+    if (!custom) return base;
+    return base.map((v, i) => v * 0.28 + custom[i] * 0.72);
+  }
+
+  lightLabel() {
+    const [r, g, b] = this.lightRGB();
+    if (b > r + 0.06) return '冷白';
+    if (r > b + 0.14) return '暖黄';
+    return '中性白';
+  }
+
+  renderLight() {
+    const brightness = $('#lightBrightness');
+    const temp = $('#lightTemp');
+    const color = $('#lightColor');
+    if (brightness) brightness.value = String(Math.round(this.light.brightness * 100));
+    if (temp) temp.value = String(this.light.tempK);
+    if (color) color.value = this.light.color;
+    $('#lightBrightnessText').textContent = `${Math.round(this.light.brightness * 100)}%`;
+    $('#lightTempText').textContent = `${this.light.tempK}K`;
+    $('#lightColorText').textContent = this.lightLabel();
+    document.querySelectorAll('#lightPresets button').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === this.lightPreset);
+    });
+    $('#lightHint').textContent = this.light.on
+      ? '光锥的亮度、色温、颜色直接由粒子承接；关掉台灯，光锥一起熄。'
+      : '台灯已关闭，粒子只剩一点余晖；开灯后按当前设置恢复。';
+  }
+
+  setLight(patch = {}, { preset } = {}) {
+    const next = { ...this.light, ...patch };
+    next.brightness = Math.max(0.04, Math.min(1, Number(next.brightness) || 0.8));
+    next.tempK = Math.max(2700, Math.min(6500, Math.round(Number(next.tempK) || 5000)));
+    next.color = /^#[0-9a-f]{6}$/i.test(next.color || '') ? next.color : '#ffffff';
+    this.light = next;
+    this.lightPreset = preset || '';
+    this.saveLight();
+    this.renderLight();
+    if (this.onLightChange) this.onLightChange(this.light, this.lightRGB());
+    return this.light;
+  }
+
+  adjustLight(ops = {}) {
+    const next = {};
+    if (typeof ops.brightness === 'number') next.brightness = ops.brightness;
+    if (typeof ops.brightnessDelta === 'number') next.brightness = this.light.brightness + ops.brightnessDelta;
+    if (typeof ops.tempK === 'number') next.tempK = ops.tempK;
+    if (typeof ops.tempDelta === 'number') next.tempK = this.light.tempK + ops.tempDelta;
+    if (typeof ops.color === 'string') next.color = ops.color;
+    if (typeof ops.on === 'boolean') next.on = ops.on;
+    this.setLight(next);
+    return this.light;
+  }
+
+  applyLightPreset(name) {
+    const preset = LIGHT_PRESETS[name];
+    if (!preset) return null;
+    if (!this.home.lamp) this.setHome('lamp', true, true);
+    this.setLight({
+      on: true,
+      tempK: preset.tempK,
+      brightness: preset.brightness,
+      color: preset.color,
+    }, { preset: name });
+    return preset;
+  }
+
+  /* ---------------- 熄灯倒计时 ---------------- */
+  bindRing() {
+    const svg = $('#countdownRing');
+    if (!svg) return;
+    const toMinutes = (event) => {
+      const rect = svg.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let angle = Math.atan2(event.clientY - cy, event.clientX - cx) + Math.PI / 2;
+      if (angle < 0) angle += Math.PI * 2;
+      return Math.round((angle / (Math.PI * 2)) * 1440 / 5) * 5 % 1440;
+    };
+    const drag = (event) => {
+      if (!this.dragRing) return;
+      event.preventDefault();
+      if (this.onLightsOutChange) this.onLightsOutChange(toMinutes(event));
+    };
+    svg.addEventListener('pointerdown', (event) => {
+      this.dragRing = true;
+      try { svg.setPointerCapture(event.pointerId); } catch (err) { /* 忽略 */ }
+      drag(event);
+    });
+    svg.addEventListener('pointermove', drag);
+    const end = (event) => {
+      this.dragRing = false;
+      try { svg.releasePointerCapture(event.pointerId); } catch (err) { /* 忽略 */ }
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+  }
+
+  setCountdown(remainingMs, timeText) {
+    const arc = $('#countdownArc');
+    if (!arc) return;
+    const total = 24 * 3600 * 1000;
+    const remain = Math.max(0, Math.min(total, remainingMs));
+    const circumference = 2 * Math.PI * 40;
+    const frac = remain / total;
+    arc.style.strokeDasharray = `${circumference.toFixed(2)}`;
+    arc.style.strokeDashoffset = `${(circumference * (1 - frac)).toFixed(2)}`;
+    const hours = remain / 3600000;
+    $('#countdownValue').textContent = hours >= 1
+      ? `${hours.toFixed(1)} 小时`
+      : `${Math.max(1, Math.round(remain / 60000))} 分钟`;
+    if (timeText) $('#lightsOutAt').textContent = timeText;
+    const handle = $('#countdownHandle');
+    if (handle) {
+      const theta = (1 - frac) * Math.PI * 2;
+      handle.setAttribute('cx', (48 + Math.cos(theta) * 40).toFixed(2));
+      handle.setAttribute('cy', (48 + Math.sin(theta) * 40).toFixed(2));
+    }
+  }
+
+  /* ---------------- 提醒列表 ---------------- */
+  setReminders(items = []) {
+    const list = $('#reminderList');
+    if (!list) return;
+    $('#reminderCount').textContent = `${items.length} 条`;
+    list.innerHTML = '';
+    if (!items.length) {
+      const empty = document.createElement('span');
+      empty.className = 'empty';
+      empty.textContent = '还没有提醒，说一句「提醒我 11 点熄灯」。';
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'reminder-item';
+      const time = document.createElement('b');
+      time.textContent = `${String(item.hh).padStart(2, '0')}:${String(item.mm).padStart(2, '0')}`;
+      const label = document.createElement('span');
+      label.textContent = item.label;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '×';
+      del.title = '删除这条提醒';
+      del.addEventListener('click', () => {
+        if (this.onReminderRemove) this.onReminderRemove(item.id);
+      });
+      row.append(time, label, del);
+      list.appendChild(row);
+    });
   }
 
   /* ---------------- 场景 ---------------- */
@@ -399,6 +624,7 @@ export class Hud {
     });
     const mode = DEVICE_MODE[device] || 0;
     const level = on ? 1 : 0;
+    if (device === 'lamp') this.setLight({ on: !!on });
     if (!silent) {
       this.openScene('home');
       if (this.onHomeChange) this.onHomeChange(mode, level);

@@ -7,6 +7,7 @@ import { Memory } from './memory.js';
 import { Brain } from './brain.js';
 import { Hud } from './hud.js';
 import { Gesture } from './gesture.js';
+import { Reminders } from './reminder.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -14,7 +15,8 @@ const memory = new Memory();
 const stage = new Stage();
 const hud = new Hud();
 const voice = new Voice();
-const brain = new Brain({ memory, hud });
+const reminders = new Reminders();
+const brain = new Brain({ memory, hud, reminders });
 const gesture = new Gesture();
 const sessionStart = performance.now();
 
@@ -40,6 +42,41 @@ stage.on('morphDone', () => hud.setMorphLabel('已就位'));
 
 hud.setProfile(memory.profile, memory.items.length);
 hud.setState('idle');
+
+/* ---------------- 台灯灯光：HUD ↔ 粒子 ---------------- */
+function applyStageLight(light, rgb) {
+  stage.setLight({ power: light.on ? light.brightness : 0.08, color: rgb });
+}
+
+hud.onLightChange = (light, rgb) => applyStageLight(light, rgb);
+hud.setHome('lamp', hud.light.on, true);         // 沿用上次的开关状态，不切场景
+stage.setHome(0, hud.light.on ? 1 : 0);
+applyStageLight(hud.light, hud.lightRGB());
+
+/* ---------------- 宿舍提醒器 ---------------- */
+hud.onReminderRemove = (id) => {
+  reminders.remove(id);
+  hud.setReminders(reminders.items);
+  hud.toast('这条提醒已删除');
+};
+
+hud.onLightsOutChange = (minutes) => {
+  reminders.setLightsOut(minutes);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  hud.toast(`熄灯时间改成 ${hh}:${mm}`);
+};
+
+hud.setReminders(reminders.items);
+reminders.on('countdown', ({ remainingMs, time }) => hud.setCountdown(remainingMs, time));
+reminders.on('fire', ({ label, time }) => {
+  engine.kickPulse();
+  hud.toast(`${time} · ${label}`);
+  hud.addMsg('system', `提醒：${label}（${time}）`);
+  voice.speak(`${time}，${label}`);
+  if (stage.target !== 'listening') stage.setState('speaking');
+});
+reminders.start();
 
 /* ---------------- 画质档位：高画质 3 万 / 流畅 1.8 万 ---------------- */
 // 界面上的「3 万粒子」始终是上限与宣传值，切到流畅只改实际绘制数量。
@@ -608,4 +645,4 @@ hud.setLatency(0);
 requestAnimationFrame(frame);
 
 // 方便赛后调试
-window.__axuan = { engine, stage, voice, memory, brain, hud, gesture, handleUser };
+window.__axuan = { engine, stage, voice, memory, brain, hud, gesture, reminders, handleUser };
