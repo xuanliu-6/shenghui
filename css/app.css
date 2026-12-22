@@ -729,7 +729,11 @@ button, input { font-family: inherit; }
   color: rgba(170, 205, 235, 0.72);
 }
 
+.gesture-cam-head > span { flex: 1; }
+
 .gesture-cam-head button {
+  flex: none;
+  margin-left: 4px;
   padding: 2px 7px;
   font-size: 9.5px;
   letter-spacing: 1px;
@@ -739,6 +743,10 @@ button, input { font-family: inherit; }
   background: rgba(10, 18, 32, 0.7);
   cursor: pointer;
 }
+
+.gesture-cam[data-preview="blur"] video { filter: blur(14px); }
+.gesture-cam[data-preview="skeleton"] video { visibility: hidden; }
+.gesture-cam[data-preview="skeleton"] .gesture-cam-body { background: #03060c; }
 
 .gesture-cam-body {
   position: relative;
@@ -794,6 +802,51 @@ button, input { font-family: inherit; }
   line-height: 1.5;
   letter-spacing: 0.3px;
   color: rgba(150, 180, 210, 0.55);
+}
+
+/* ---------- 电脑状态卡片 ---------- */
+.system-card { width: 430px; }
+.system-card .hud-head em { cursor: pointer; }
+
+.system-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.system-grid div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 190, 255, 0.12);
+  background: rgba(10, 20, 36, 0.6);
+}
+
+.system-grid span {
+  flex: none;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
+.system-grid b {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #e6f4ff;
+  text-align: right;
+  word-break: break-all;
+}
+
+.system-note {
+  margin: 9px 0 0;
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: var(--amber);
 }
 
 @media (max-width: 1180px) {

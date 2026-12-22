@@ -16,6 +16,7 @@ const hud = new Hud();
 const voice = new Voice();
 const brain = new Brain({ memory, hud });
 const gesture = new Gesture();
+const sessionStart = performance.now();
 
 let engine = null;
 try {
@@ -204,6 +205,49 @@ async function handleUser(text) {
   }
 }
 
+/* ---------------- 电脑状态（仅浏览器可见信息） ---------------- */
+function formatSession(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)} 分 ${String(total % 60).padStart(2, '0')} 秒`;
+}
+
+async function collectSystemInfo() {
+  const rows = [];
+  try {
+    const gl = engine.gl;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const vendor = ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+    rows.push(['GPU 渲染器', renderer || '浏览器未开放']);
+    rows.push(['GPU 厂商', vendor || '浏览器未开放']);
+  } catch (err) {
+    rows.push(['GPU 渲染器', '浏览器未开放']);
+  }
+  rows.push(['CPU 逻辑核心', navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} 线程` : '浏览器未开放']);
+  rows.push(['设备内存', navigator.deviceMemory ? `≥ ${navigator.deviceMemory} GB` : '浏览器未开放']);
+  try {
+    if (navigator.getBattery) {
+      const battery = await navigator.getBattery();
+      rows.push(['电池', `${Math.round(battery.level * 100)}%${battery.charging ? ' · 充电中' : ''}`]);
+    } else {
+      rows.push(['电池', '浏览器未开放']);
+    }
+  } catch (err) {
+    rows.push(['电池', '浏览器未开放']);
+  }
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  rows.push(['网络类型', conn
+    ? `${conn.effectiveType || '未知'}${conn.downlink ? ` · 下行约 ${conn.downlink} Mb/s` : ''}${conn.saveData ? ' · 省流' : ''}`
+    : '浏览器未开放']);
+  rows.push(['屏幕分辨率', `${screen.width} × ${screen.height}`]);
+  rows.push(['设备像素比', String(window.devicePixelRatio || 1)]);
+  rows.push(['渲染帧率', `${Math.round(hud.fps || 0)} FPS`]);
+  rows.push(['粒子数', engine.count.toLocaleString('en-US')]);
+  rows.push(['画质档位', `${Math.round(engine.pixelScale * 100)}%`]);
+  rows.push(['会话时长', formatSession(performance.now() - sessionStart)]);
+  return rows;
+}
+
 /* ---------------- 麦克风 / 声线 ---------------- */
 $('#micBtn').addEventListener('click', async () => {
   if (voice.micOn) {
@@ -242,6 +286,7 @@ $('#gestureBtn').addEventListener('click', async () => {
 
 gesture.on('status', ({ active }) => hud.setGesture(active));
 gesture.on('error', (err) => hud.toast(`手势帧处理异常：${err.message}`));
+gesture.on('preview', ({ label }) => hud.toast(`手势预览：${label}`));
 
 gesture.on('gesture', (name) => {
   switch (name) {
@@ -277,6 +322,25 @@ gesture.on('gesture', (name) => {
     case 'thumbsUp':
       engine.kickPulse();
       hud.toast('👍 竖大拇指 · 今天的状态很适合做演示');
+      break;
+    case 'digit1': {
+      const input = $('#chatInput');
+      const keyword = input.value.trim() || '人工智能';
+      input.value = '';
+      hud.toast(`☝️ 数字 1 · 搜索「${keyword}」`);
+      hud.openScene('search');
+      hud.search(keyword);
+      break;
+    }
+    case 'digit3':
+      hud.toast('3️⃣ 数字 3 · 查天气');
+      hud.weather(memory.profile.city || '上海');
+      break;
+    case 'digit4':
+      hud.toast('4️⃣ 数字 4 · 电脑状态');
+      collectSystemInfo()
+        .then((rows) => hud.renderSystem(rows))
+        .catch(() => hud.toast('电脑状态读取失败'));
       break;
     case 'clap':
       engine.kickPulse();

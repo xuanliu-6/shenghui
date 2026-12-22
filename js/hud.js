@@ -49,6 +49,8 @@ export class Hud {
     this.lastBandPaint = 0;
     this.toastTimer = null;
     this.flashTimer = null;
+    this.systemTimer = null;
+    this.fps = 0;
     this.buildBands();
     this.bind();
   }
@@ -79,6 +81,8 @@ export class Hud {
         if (this.onStatePick) this.onStatePick(btn.dataset.state);
       });
     });
+    const systemClose = $('#systemClose');
+    if (systemClose) systemClose.addEventListener('click', () => this.hideSystem());
   }
 
   /* ---------------- 场景 ---------------- */
@@ -105,6 +109,7 @@ export class Hud {
 
   /* ---------------- 指标 ---------------- */
   setFps(fps) {
+    this.fps = fps;
     $('#fps').textContent = Math.round(fps);
   }
 
@@ -151,6 +156,29 @@ export class Hud {
     $('#gestureState').textContent = detail || (on ? '识别中 · 本地' : '未开启');
     $('#gestureBtn').classList.toggle('on', !!on);
     $('#gestureBtn').textContent = on ? '手势识别已开启 · 点击关闭' : '开启手势 · 本地识别';
+  }
+
+  /* ---------------- 电脑状态 ---------------- */
+  renderSystem(rows) {
+    const grid = $('#systemGrid');
+    grid.innerHTML = '';
+    rows.forEach(([label, value]) => {
+      const row = document.createElement('div');
+      const key = document.createElement('span');
+      key.textContent = label;
+      const val = document.createElement('b');
+      val.textContent = value;
+      row.append(key, val);
+      grid.appendChild(row);
+    });
+    $('#systemCard').hidden = false;
+    clearTimeout(this.systemTimer);
+    this.systemTimer = setTimeout(() => this.hideSystem(), 16000);
+  }
+
+  hideSystem() {
+    clearTimeout(this.systemTimer);
+    $('#systemCard').hidden = true;
   }
 
   /* ---------------- 记忆画像 ---------------- */
