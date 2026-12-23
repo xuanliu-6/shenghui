@@ -237,12 +237,20 @@ void main() {
   vec4 s = rnd4(id + 1u);
   float layer = floor(float(gl_VertexID) / uPerLayer);
 
-  vec3 orb = orbShape(s, layer);
-  vec3 wth = weatherShape(s, layer);
-  vec3 mob = mobiusShape(s, layer);
-  vec3 crd = cardShape(s, layer);
-  vec3 hom = homeShape(s, layer);
-  vec3 vnl = vinylShape(s, layer);
+  vec3 orb = vec3(0.0);
+  vec3 wth = vec3(0.0);
+  vec3 mob = vec3(0.0);
+  vec3 crd = vec3(0.0);
+  vec3 hom = vec3(0.0);
+  vec3 vnl = vec3(0.0);
+  // 只算权重非零的形态：稳态下每颗粒子只跑一套几何，不再每帧把六套都算一遍
+  // （其中黑胶那套还要做 uBands 动态下标取音波幅度，代价最高）
+  if (uWA[0] + uWB[0] > 1e-4) orb = orbShape(s, layer);
+  if (uWA[1] + uWB[1] > 1e-4) wth = weatherShape(s, layer);
+  if (uWA[2] + uWB[2] > 1e-4) mob = mobiusShape(s, layer);
+  if (uWA[3] + uWB[3] > 1e-4) crd = cardShape(s, layer);
+  if (uWA[4] + uWB[4] > 1e-4) hom = homeShape(s, layer);
+  if (uWA[5] + uWB[5] > 1e-4) vnl = vinylShape(s, layer);
 
   vec3 posA = orb * uWA[0] + wth * uWA[1] + mob * uWA[2] + crd * uWA[3] + hom * uWA[4] + vnl * uWA[5];
   vec3 posB = orb * uWB[0] + wth * uWB[1] + mob * uWB[2] + crd * uWB[3] + hom * uWB[4] + vnl * uWB[5];
@@ -466,7 +474,8 @@ export class ParticleEngine {
     gl.uniform4fv(u.uState, frame.state);
     gl.uniform1fv(u.uWA, frame.wa);
     gl.uniform1fv(u.uWB, frame.wb);
-    gl.uniform1fv(u.uBands, this.bands);
+    // 64 段音波只有黑胶形态用得上，其它形态不必每帧上传
+    if (frame.wa[5] + frame.wb[5] > 1e-3) gl.uniform1fv(u.uBands, this.bands);
     gl.uniform3fv(u.uAccent, this.accent);
     gl.uniform3fv(u.uAccent2, this.accent2);
     gl.uniform3fv(u.uLightColor, frame.lightColor || this.lightColor);

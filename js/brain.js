@@ -46,7 +46,7 @@ export class Brain {
         if (value && !CITY_STOP.test(value)) return value;
       }
     }
-    return this.memory.profile.city || '上海';
+    return this.memory.profile.city || '';
   }
 
   extractQuery(text) {
@@ -176,6 +176,10 @@ export class Brain {
     if (intent === 'weather') {
       const city = this.extractCity(text);
       const data = await this.hud.weather(city);
+      if (!data) {
+        yield* this.typeOut('我还不知道你在哪座城市。说一句「我在杭州」，我就按那儿给你报天气。', signal);
+        return;
+      }
       const lead = name ? `${name}，` : '';
       const line = `${lead}${data.city}现在${data.text}，${data.temp} 度，体感 ${data.feels} 度。${adviceFor(data.code, data.temp)}`
         + (data.live ? '' : '（联网没通，先用本地示例给你撑着。）');

@@ -39,6 +39,16 @@ const FINGERS = {
   pinky: { pip: 18, tip: 20 },
 };
 
+// 手指「伸开 / 收起」的判定门槛。距离是相对掌心质心量的，小指本身短，
+// 用 1.15 这种高门槛会把明显张开的手判成没伸开；这里按手指长短取更贴合的阈值。
+const EXTEND_REACH = 0.82;
+const EXTEND_UNFOLD = 1.08;
+const FOLD_REACH = 0.72;
+const FOLD_UNFOLD = 0.95;
+const THUMB_EXTEND_REACH = 0.86;
+const THUMB_EXTEND_UNFOLD = 0.98;
+const THUMB_FOLD_REACH = 0.76;
+
 // 21 个关键点的骨架连线，用来在小窗预览上画关键点
 const CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -155,7 +165,7 @@ export class Gesture {
     hands.setOptions({
       maxNumHands: 2,
       modelComplexity: 0,
-      minDetectionConfidence: 0.6,
+      minDetectionConfidence: 0.55,
       minTrackingConfidence: 0.5,
       selfieMode: false,
     });
@@ -397,8 +407,8 @@ export class Gesture {
       const unfold = dist(p(cfg.tip), palm) / Math.max(1e-4, dist(p(cfg.pip), palm));
       fingers[name] = {
         reach,
-        extended: reach > 1.15 && unfold > 1.07,
-        folded: reach < 0.95 || unfold < 0.98,
+        extended: reach > EXTEND_REACH && unfold > EXTEND_UNFOLD,
+        folded: reach < FOLD_REACH || unfold < FOLD_UNFOLD,
       };
     });
 
@@ -415,8 +425,8 @@ export class Gesture {
       thumbTip,
       thumb: {
         reach: thumbReach,
-        extended: thumbReach > 1.0 && thumbUnfold > 1.0,
-        folded: thumbReach < 0.9,
+        extended: thumbReach > THUMB_EXTEND_REACH && thumbUnfold > THUMB_EXTEND_UNFOLD,
+        folded: thumbReach < THUMB_FOLD_REACH,
       },
       pinch: dist(thumbTip, p(8)) / scale,
     };
@@ -494,7 +504,7 @@ export class Gesture {
       return;
     }
     if (raw === this.emitted) return;
-    if (this.candidateFrames < 3 || now - this.candidateAt < 90) return;
+    if (this.candidateFrames < 2 || now - this.candidateAt < 60) return;
     if (now - (this.lastEmitAt[raw] || 0) < 850) return;
 
     this.emitted = raw;

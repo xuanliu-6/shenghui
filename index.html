@@ -27,7 +27,7 @@
   <div class="stats">
     <div class="stat"><b id="fps">--</b><span>FPS</span></div>
     <div class="stat"><b id="particleCount">30,000</b><span>粒子</span></div>
-    <div class="stat"><b id="latency">--</b><span>打断延迟 ms</span></div>
+    <div class="stat"><b id="latency">待测</b><span>打断延迟</span></div>
     <div class="stat"><b id="sceneName">星轨</b><span>当前形态</span></div>
   </div>
 </header>
@@ -45,7 +45,7 @@
     <button id="micBtn" class="wide-btn">开启麦克风 · 随时插话</button>
     <button id="gestureBtn" class="wide-btn gesture-btn">开启手势 · 本地识别</button>
     <div class="kv"><span>声学检测窗口</span><b>10.7 ms</b></div>
-    <div class="kv"><span>最近一次打断</span><b id="latencyMini">-- ms</b></div>
+    <div class="kv"><span>最近一次打断</span><b id="latencyMini">待测</b></div>
     <div class="kv"><span>手势状态</span><b id="gestureState">未开启</b></div>
     <p class="hint">回答到一半直接开口，VAD 命中后立刻停声、切换新话题。</p>
     <p class="hint">手势识别在本地运行，摄像头画面不上传、不录制；没有摄像头时按钮和键盘照常可用。</p>
@@ -71,7 +71,7 @@
       </button>
     </div>
     <button id="voiceTest" class="ghost-btn">试听当前声线</button>
-    <p class="hint" id="voiceHint">浏览器内用系统合成声线做实时兜底；接入本地神经克隆后自动切换。</p>
+    <p class="hint" id="voiceHint">当前为系统声线：浏览器内置合成，离线可用；接入本地声线服务后自动切换。</p>
   </section>
 </aside>
 
@@ -136,12 +136,13 @@
     <input id="settingsModel" placeholder="模型名，如 deepseek-chat" />
     <input id="settingsKey" type="password" placeholder="API Key（只存本机）" />
     <input id="settingsTts" placeholder="本地克隆 TTS 地址（可选，如 http://127.0.0.1:9880/tts）" />
+    <p class="hint">不填本地地址时用的是「系统声线」：浏览器自带的语音合成，离线可用，不需要额外安装任何东西。</p>
     <button id="settingsSave" class="ghost-btn">保存</button>
   </details>
 </aside>
 
 <section class="hud-card weather-card" id="weatherCard" hidden>
-  <div class="hud-head"><span id="weatherCity">上海</span><em id="weatherTag">实时</em></div>
+  <div class="hud-head"><span id="weatherCity">待定位</span><em id="weatherTag">待取回</em></div>
   <div class="weather-main">
     <div class="temp"><b id="weatherTemp">--</b><i>°C</i></div>
     <div class="weather-desc">
@@ -221,7 +222,7 @@
   <div class="dock-note" id="dockNote">回车发送 · V 开关麦克风 · 1-4 切状态 · Q/W/E 切形态</div>
 </footer>
 
-<div class="interrupt-flash" id="interruptFlash"><b>已打断</b><span id="interruptMs">-- ms</span></div>
+<div class="interrupt-flash" id="interruptFlash"><b>已打断</b><span id="interruptMs">待测</span></div>
 <div class="toast" id="toast"></div>
 
 <script type="module" src="./js/app.js"></script>

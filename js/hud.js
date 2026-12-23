@@ -66,6 +66,8 @@ export class Hud {
   constructor() {
     this.home = { lamp: false, ac: false, curtain: false, speaker: false };
     this.lastWeather = null;
+    this.defaultCity = null;     // 由 app.js 注入：从永驻画像取用户说过的城市
+    this.ipCity = '';            // IP 定位结果缓存，避免每次查天气都打一次
     this.onScene = null;
     this.onHomeChange = null;
     this.onStatePick = null;
@@ -343,8 +345,9 @@ export class Hud {
   }
 
   setLatency(ms) {
-    $('#latency').textContent = ms > 0 ? ms : '--';
-    $('#latencyMini').textContent = ms > 0 ? `${ms} ms` : '-- ms';
+    const text = ms > 0 ? `${ms} ms` : '待测';
+    $('#latency').textContent = text;
+    $('#latencyMini').textContent = text;
   }
 
   setState(name) {
@@ -478,8 +481,38 @@ export class Hud {
   }
 
   /* ---------------- 天气 ---------------- */
+  /**
+   * 默认城市：先用永驻画像里用户说过的城市，拿不到再退到 IP 定位。
+   * 两边都拿不到就返回空串，由调用方提示用户自己填，不再硬编码某个城市。
+   */
+  async resolveCity() {
+    const own = this.defaultCity ? String(this.defaultCity() || '').trim() : '';
+    if (own) return own;
+    if (this.ipCity) return this.ipCity;
+    for (const url of ['https://ipwho.is/', 'https://ipapi.co/json/']) {
+      try {
+        const data = await fetchJSON(url, 5000);
+        const city = String((data && (data.city || data.region)) || '').trim();
+        if (city) {
+          this.ipCity = city;
+          return city;
+        }
+      } catch (err) { /* 换下一个定位服务 */ }
+    }
+    return '';
+  }
+
   async weather(city) {
-    const target = (city || '').trim() || '上海';
+    const asked = (city || '').trim();
+    const target = asked || await this.resolveCity();
+    if (!target) {
+      this.toast('天气还差一个城市：说「我在杭州」，或者直接问我「北京天气」');
+      const input = $('#chatInput');
+      if (input) input.focus();
+      return null;
+    }
+    $('#weatherCity').textContent = target;
+    $('#weatherTag').textContent = '取回中';
     let data = null;
     try {
       const geo = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(target)}&count=1&language=zh&format=json`, 7000);
@@ -634,12 +667,14 @@ export class Hud {
 
   /* ---------------- 黑胶 ---------------- */
   paintBands(bands) {
+    if ($('#vinylPanel').hidden) return;   // 黑胶面板没开时不用动这 64 根条
     const now = performance.now();
     if (now - this.lastBandPaint < 60) return;
     this.lastBandPaint = now;
     const n = Math.min(this.bandBars.length, bands.length);
     for (let i = 0; i < n; i++) {
-      this.bandBars[i].style.height = `${Math.max(4, Math.min(100, bands[i] * 100)).toFixed(1)}%`;
+      // 用 transform 缩放代替改 height：不触发重排，避免每帧 64 次布局
+      this.bandBars[i].style.transform = `scaleY(${Math.max(0.04, Math.min(1, bands[i])).toFixed(3)})`;
     }
   }
 
