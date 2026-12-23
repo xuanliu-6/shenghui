@@ -62,7 +62,7 @@ Windows 上 Python 自带的 `http.server` 可能把 `.js` 报成 `text/plain`�
 
 ## 静态版少了什么
 
-- 本地神经声线（Piper）依赖本机跑 TTS 服务，静态版没有，会自动退回浏览器系统声线。
+- 云端合成声线（云健 / 云野 / 晓晓）只在桌面版提供：由同源 `/api/tts` 代理微软 Edge readaloud，静态网页版没有后端，浏览器直连会被拒绝，所以这里只有系统声线，靠 pitch / rate 做出 5 套差异。
 - 实时必应检索依赖后端 `/api/search`，静态版退化为维基百科 + 本地兜底卡片。
 - 大模型对话是前端直连，需要在页面右下角填自己的 Base URL、模型名和 API Key（只写入浏览器 localStorage）。
 
